@@ -1,0 +1,8 @@
+.env
+postgresql/
+pgadmin-data/
+etc/odoo-server.log
+etc/odoo.runtime.conf
+etc/addons/
+etc/sessions/
+etc/filestore/

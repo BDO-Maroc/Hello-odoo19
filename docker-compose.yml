@@ -1,0 +1,54 @@
+# Odoo 19 + PostgreSQL 16 + pgAdmin 4
+# Secrets come from the .env file (copy .env.example to .env and fill it in).
+services:
+  db:
+    image: postgres:16
+    user: root
+    environment:
+      - POSTGRES_USER=odoo
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      - POSTGRES_DB=postgres
+    restart: always             # run as a service
+    volumes:
+      - ./postgresql:/var/lib/postgresql/data
+
+  odoo19:
+    image: odoo:19
+    user: root
+    depends_on:
+      - db
+    ports:
+      - "8019:8019"   # Odoo web (http_port in etc/odoo.conf)
+      - "8119:8119"   # live chat / websocket (gevent_port in etc/odoo.conf)
+    tty: true
+    # init-odoo.sh writes the master password from .env into etc/odoo.runtime.conf
+    # (git-ignored), then hands over to the regular /entrypoint.sh
+    entrypoint: ["/bin/bash", "/init-odoo.sh"]
+    command: --
+    environment:
+      - HOST=db
+      - USER=odoo
+      - PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      - ODOO_MASTER_PASSWORD=${ODOO_MASTER_PASSWORD:?Set ODOO_MASTER_PASSWORD in .env}
+      - ODOO_RC=/etc/odoo/odoo.runtime.conf
+    volumes:
+      #- /etc/timezone:/etc/timezone:ro
+      #- /etc/localtime:/etc/localtime:ro
+      # - ./entrypoint.sh:/entrypoint.sh   # if you want to install additional Python packages, uncomment this line!
+      - ./init-odoo.sh:/init-odoo.sh:ro
+      - ./addons:/mnt/extra-addons
+      - ./etc:/etc/odoo
+    restart: always             # run as a service
+
+  pgadmin:
+    image: dpage/pgadmin4
+    ports:
+      - "5019:80"
+    restart: always
+    depends_on:
+      - db
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Set PGADMIN_PASSWORD in .env}
+    volumes:
+      - ./pgadmin-data:/var/lib/pgadmin
